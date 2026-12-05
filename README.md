@@ -218,10 +218,10 @@ through the App Store Connect API and can forward them to Rustrak:
 
 ```bash
 # List recent crashes and save their .ips logs
-ojiichan testflight crashes --project stoz3n-ios-chat   --bundle-id io.pseekoo.stoznpro --since 14d --save-dir ./crashes
+ojiichan testflight crashes --project my-ios-app   --bundle-id com.example.app --since 14d --save-dir ./crashes
 
 # Send them to Rustrak project 2 (DSN read from the Rustrak API); idempotent
-ojiichan testflight forward --project stoz3n-ios-chat   --bundle-id io.pseekoo.stoznpro --rustrak-project 2 --since 14d
+ojiichan testflight forward --project my-ios-app   --bundle-id com.example.app --rustrak-project 2 --since 14d
 ```
 
 Credentials: an App Store Connect API key (Users and Access → Integrations,
