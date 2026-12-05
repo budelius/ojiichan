@@ -30,6 +30,12 @@ from .rustrak import RustrakClient, check_rustrak, rustrak_dashboard
 from .scaffold import available_languages, scaffold
 from .scaleway import ScalewayLogsClient, check_scaleway
 from .sentry import SentryApiClient
+from .testflight import (
+    AppStoreConnectClient,
+    forward_crashes,
+    parse_since,
+    summarize,
+)
 from .verify import BACKEND_CHECKS, DEFAULT_VERIFY_BACKENDS, verify_production
 
 
@@ -414,6 +420,124 @@ def cmd_scaffold(args: argparse.Namespace) -> int:
         if not result.written and result.skipped:
             print("No files written; all targets already exist.")
     return 0
+
+
+def cmd_testflight_crashes(args: argparse.Namespace) -> int:
+    with project_scope(args.project):
+        since = parse_since(args.since)
+        asc = AppStoreConnectClient()
+        app_id = args.app_id or asc.app_id(args.bundle_id)
+        rows: list[dict[str, Any]] = []
+        for submission in asc.crash_submissions(app_id, limit=args.limit, since=since):
+            log_text = asc.crash_log(submission.id)
+            row = summarize(submission, log_text)
+            row["log"] = None
+            if log_text and args.save_dir:
+                target = os.path.join(args.save_dir, f"{submission.id}.ips")
+                os.makedirs(args.save_dir, exist_ok=True)
+                with open(target, "w", encoding="utf-8", newline="") as handle:
+                    handle.write(log_text)
+                row["log"] = target
+            elif log_text:
+                row["log"] = "available"
+            rows.append(row)
+
+    if args.json:
+        _print_json({"bundle_id": args.bundle_id, "app_id": app_id, "crashes": rows})
+        return 0
+    print(f"TestFlight crashes for {args.bundle_id or app_id}: {len(rows)}")
+    for row in rows:
+        build = f"{row.get('app_version')} ({row.get('build')})" if row.get("build") else "?"
+        print(
+            f"- {row['created_date']}  {row['id']}  build {build}  "
+            f"{row.get('device_model') or '?'} iOS {row.get('os_version') or '?'}"
+        )
+        if row.get("comment"):
+            print(f"    comment: {row['comment']}")
+        if row.get("termination_reason") or row.get("exception_type"):
+            print(
+                f"    {row.get('exception_type')}  {row.get('termination_reason') or ''}".rstrip()
+            )
+        if row.get("termination_meaning"):
+            print(f"    -> {row['termination_meaning']}")
+        for frame in row.get("top_frames") or []:
+            print(f"      {frame}")
+        if row["log"] is None:
+            print("    crash log no longer available in App Store Connect")
+        elif row["log"] != "available":
+            print(f"    saved {row['log']}")
+    return 0
+
+
+def _testflight_dsn(args: argparse.Namespace) -> str:
+    if args.dsn:
+        return args.dsn
+    if args.rustrak_project:
+        project = RustrakClient().project(args.rustrak_project)
+        dsn = project.get("dsn")
+        if not dsn:
+            raise SystemExit(f"Rustrak project {args.rustrak_project} has no DSN")
+        return str(dsn)
+    dsn = get_secret("SENTRY_DSN")
+    if not dsn:
+        raise SystemExit("pass --dsn or --rustrak-project (or set SENTRY_DSN)")
+    return dsn
+
+
+def cmd_testflight_forward(args: argparse.Namespace) -> int:
+    with project_scope(args.project):
+        dsn = _testflight_dsn(args)
+        results = forward_crashes(
+            AppStoreConnectClient(),
+            bundle_id=args.bundle_id,
+            dsn=dsn,
+            since=parse_since(args.since),
+            limit=args.limit,
+            dry_run=args.dry_run,
+        )
+    if args.json:
+        _print_json({"bundle_id": args.bundle_id, "dry_run": args.dry_run, "results": results})
+    else:
+        for row in results:
+            detail = row.get("error") or " / ".join(row.get("fingerprint") or [])
+            print(f"{row['status']:8} {row['created_date']}  {row['id']}  {detail}")
+    return 1 if any(r["status"] == "error" for r in results) else 0
+
+
+def _add_testflight_commands(sub: argparse._SubParsersAction) -> None:
+    testflight = sub.add_parser(
+        "testflight", help="TestFlight crash feedback from App Store Connect"
+    )
+    tsub = testflight.add_subparsers(dest="target", required=True)
+
+    def common(parser: argparse.ArgumentParser) -> None:
+        parser.add_argument(
+            "--bundle-id", required=True, help="App bundle id, e.g. com.example.app"
+        )
+        parser.add_argument(
+            "--project", help="Project vault scope holding appstoreconnect/* credentials"
+        )
+        parser.add_argument("--since", help="Only crashes newer than 7d / 12h / an ISO date")
+        parser.add_argument("--limit", type=int, default=20)
+        parser.add_argument("--json", action="store_true")
+
+    crashes = tsub.add_parser("crashes", help="List TestFlight crashes and download their logs")
+    common(crashes)
+    crashes.add_argument("--app-id", help="App Store Connect app id (skips the bundle lookup)")
+    crashes.add_argument("--save-dir", help="Write each available crash log to <dir>/<id>.ips")
+    crashes.set_defaults(func=cmd_testflight_crashes)
+
+    forward = tsub.add_parser(
+        "forward", help="Send TestFlight crashes to Rustrak/Sentry (idempotent per crash)"
+    )
+    common(forward)
+    target = forward.add_mutually_exclusive_group()
+    target.add_argument("--dsn", help="Sentry-compatible DSN to send to")
+    target.add_argument(
+        "--rustrak-project", help="Rustrak project id; its DSN is read from the Rustrak API"
+    )
+    forward.add_argument("--dry-run", action="store_true", help="Build events but send nothing")
+    forward.set_defaults(func=cmd_testflight_forward)
 
 
 def _render_provision(result: ProvisionResult, args: argparse.Namespace) -> int:
@@ -805,6 +929,7 @@ def build_parser() -> argparse.ArgumentParser:
     scaffold_cmd.set_defaults(func=cmd_scaffold)
 
     _add_provision_commands(sub)
+    _add_testflight_commands(sub)
 
     return parser
 

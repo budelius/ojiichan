@@ -209,6 +209,37 @@ Rustrak project list, and per-project rows sorted by currently open errors.
 Use `--project-id` to restrict the report to one or more project IDs, `--limit`
 to trim text output, and `--json` for the full machine-readable payload.
 
+### TestFlight crashes (App Store Connect)
+
+TestFlight crash reports go to App Store Connect, not to the app's Sentry SDK:
+a kill by the system (`RUNNINGBOARD 0xdead10cc`, `0x8badf00d`) ends the
+process before the SDK can record anything. `ojiichan testflight` reads them
+through the App Store Connect API and can forward them to Rustrak:
+
+```bash
+# List recent crashes and save their .ips logs
+ojiichan testflight crashes --project stoz3n-ios-chat   --bundle-id io.pseekoo.stoznpro --since 14d --save-dir ./crashes
+
+# Send them to Rustrak project 2 (DSN read from the Rustrak API); idempotent
+ojiichan testflight forward --project stoz3n-ios-chat   --bundle-id io.pseekoo.stoznpro --rustrak-project 2 --since 14d
+```
+
+Credentials: an App Store Connect API key (Users and Access → Integrations,
+role Developer or higher) at the project-scoped vault paths
+`appstoreconnect/key-id`, `appstoreconnect/issuer-id` and
+`appstoreconnect/private-key` (PEM of the `.p8`), or the env vars
+`APP_STORE_CONNECT_KEY_ID` / `APP_STORE_CONNECT_ISSUER_ID` /
+`APP_STORE_CONNECT_PRIVATE_KEY` (`..._PRIVATE_KEY_PATH` for a file). fastlane's
+`APP_STORE_CONNECT_API_KEY_*` names are accepted too, so an upload job's
+secrets work unchanged. `forward --dsn <dsn>` targets any Sentry-compatible
+backend; `--dry-run` shows the grouping without sending.
+
+Each crash becomes one fatal event (`environment=testflight`,
+`release=<bundle>@<version>+<build>`) with the crashed thread, all threads, the
+full log as an attachment and the tester's comment. The tester's email is never
+read. Apple drops crash logs after a while; those submissions are reported as
+`no_log` and skipped. Run `forward` on a schedule to keep Rustrak current.
+
 ### Scaleway Cockpit logs
 
 `--backend scaleway` reads logs from a project's Scaleway Cockpit via the Loki

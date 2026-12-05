@@ -5,6 +5,19 @@ versioning; release dates use ISO 8601.
 
 ## [Unreleased]
 
+### Added
+
+- `ojiichan testflight crashes` and `ojiichan testflight forward`: read
+  TestFlight crash feedback from the App Store Connect API and send each crash
+  to Rustrak (or any Sentry-compatible DSN). TestFlight crash reports stay in
+  App Store Connect and never reach the app's own SDK, so a RunningBoard kill
+  such as `0xdead10cc` was invisible in Rustrak. Events carry the crashed
+  thread, every thread's stack, the full `.ips` log as an attachment and the
+  tester's comment, but never the tester's email. Event ids derive from the
+  submission id, so forwarding again is a no-op. RunningBoard/watchdog kills
+  group by termination code, not by the incidental main-thread stack.
+- `RustrakClient.project()` returns one project, including its DSN.
+
 ### Fixed
 
 - Make Rustrak project provisioning match the live `api/projects` response: check

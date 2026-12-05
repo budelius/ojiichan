@@ -1,0 +1,47 @@
+Incident Identifier: 00000000-0000-4000-8000-000000000001
+Distributor ID:      com.apple.TestFlight
+Hardware Model:      iPhone15,3
+Process:             Example App [10986]
+Path:                /private/var/containers/Bundle/Application/00000000-0000-4000-8000-000000000002/Example App.app/Example App
+Identifier:          com.example.app
+Version:             1.5.10 (2044)
+Beta:                YES
+Code Type:           ARM-64 (Native)
+Parent Process:      launchd [1]
+
+Date/Time:           2026-12-05 14:54:43.3901 +0300
+Launch Time:         2026-12-05 13:16:37.9026 +0300
+OS Version:          iPhone OS 26.6.1 (23G83)
+Release Type:        User
+Report Version:      104
+
+Exception Type:  EXC_CRASH (SIGKILL)
+Exception Codes: 0x0000000000000000, 0x0000000000000000
+Termination Reason: RUNNINGBOARD 0xdead10cc 
+
+Triggered by Thread:  0
+
+
+Thread 0 name:
+Thread 0 Crashed:
+0   AttributeGraph                	0x00000001bf569bc4 AG::LayoutDescriptor::Compare::Enum::~Enum() + 4 (:-1)
+1   SwiftUICore                   	0x0000000196122b50 closure #1 in compareValues<A>(_:_:options:) + 8 (:-1)
+2   Example App                   	0x00000001050f2edc main + 64 (ExampleApp.swift:12)
+3   dyld                          	0x0000000187d5ae28 start + 7116 (:-1)
+
+Thread 1:
+0   libsystem_kernel.dylib        	0x000000023b3d2614 lstat + 8 (:-1)
+1   MatrixRustSDK                 	0x0000000115faef38 _RNvNtNtNtCs_3std3sys2fs4unix5lstat + 32 (unix.rs:1994)
+
+Thread 2 name:   com.example.worker
+Thread 2:
+0   libsystem_pthread.dylib       	0x00000001eb70e8b0 start_wqthread + 0 (:-1)
+
+
+Thread 0 crashed with ARM Thread State (64-bit):
+    x0: 0x0000000000000000   x1: 0x0000000000000001
+
+Binary Images:
+        0x1050e8000 -         0x1050fffff Example App arm64e  <0123456789abcdef0123456789abcdef> /private/var/containers/Bundle/Application/Example App.app/Example App
+
+EOF

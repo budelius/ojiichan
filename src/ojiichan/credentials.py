@@ -60,6 +60,11 @@ SECRET_MAP: dict[str, str] = {
     "SENTRY_AUTH_TOKEN": "sentry-auth-token",
     "SENTRY_BASE_URL": "sentry-base-url",
     "SCALEWAY_LOKI_URL": "scaleway/loki-url",
+    # App Store Connect API key for `ojiichan testflight` (TestFlight crash
+    # feedback). Project-scoped: one key per app team.
+    "APP_STORE_CONNECT_KEY_ID": "appstoreconnect/key-id",
+    "APP_STORE_CONNECT_ISSUER_ID": "appstoreconnect/issuer-id",
+    "APP_STORE_CONNECT_PRIVATE_KEY": "appstoreconnect/private-key",
     "SCALEWAY_COCKPIT_TOKEN": "scaleway/cockpit-token",
     # Per-project health routing. These are non-secret but live in the same
     # registry so OJIICHAN_VAULT_PROJECT can select the right backends and avoid
