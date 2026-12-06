@@ -112,6 +112,19 @@ class RustrakClient:
         data = response.json()
         return data if isinstance(data, dict) else {"items": []}
 
+    def project(self, project_id: str | int) -> dict[str, Any]:
+        """One project, including its ingest ``dsn``."""
+        if not self.config.api_token:
+            raise RuntimeError("RUSTRAK_API_TOKEN is required to query Rustrak projects")
+        response = httpx.get(
+            f"{self.config.base_url}/api/projects/{project_id}",
+            headers={"Authorization": f"Bearer {self.config.api_token}"},
+            timeout=self.config.timeout,
+        )
+        response.raise_for_status()
+        data = response.json()
+        return data if isinstance(data, dict) else {}
+
     def projects(self, *, per_page: int = 100, order: str = "desc") -> list[dict[str, Any]]:
         items: list[dict[str, Any]] = []
         page = 1
